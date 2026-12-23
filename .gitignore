@@ -1,0 +1,17 @@
+# Python & OS caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+
+# Local run exports & temporary previews
+Export/
+exports/
+*_preview.png
+*_partition.png
+saturn_results.json
+saturn_report.txt

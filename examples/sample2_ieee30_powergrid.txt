@@ -1,0 +1,46 @@
+# DATASET: IEEE 30-Bus Power Transmission Grid (1961 American Electric Power Midwest System)
+# NODES: 30 substations/buses | EDGES: 41 transmission lines & transformers
+# EXACT GLOBAL MAX-CUT OPTIMUM: 35
+# SOURCE CITATION: R. D. Christie, Power Systems Test Case Archive, Univ. of Washington (1993); branch model from O. Alsac & B. Stott, IEEE Trans. Power Appar. Syst. PAS-93(3), 745-751 (1974).
+30 41
+1 2 1
+1 3 1
+2 4 1
+3 4 1
+2 5 1
+2 6 1
+4 6 1
+5 7 1
+6 7 1
+6 8 1
+6 9 1
+6 10 1
+9 11 1
+9 10 1
+4 12 1
+12 13 1
+12 14 1
+12 15 1
+12 16 1
+14 15 1
+16 17 1
+15 18 1
+18 19 1
+19 20 1
+10 20 1
+10 17 1
+10 21 1
+10 22 1
+21 22 1
+15 23 1
+22 24 1
+23 24 1
+24 25 1
+25 26 1
+25 27 1
+28 27 1
+27 29 1
+27 30 1
+29 30 1
+8 28 1
+6 28 1
