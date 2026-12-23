@@ -505,7 +505,7 @@
      de_i/dt = -beta * (x_i^2 - a_target) * e_i
 
 4. Saturn Soft-Flood (+ Non-Reciprocal Curl A_ij = -A_ji):
-     dx_i/dt = -x_i + tanh( gain(t) * [ (J_pos_norm @ f(x))_i + latch(t)*x_i + curl(t)*(A @ x)_i ] )
+     dx_i/dt = -x_i + tanh( gain(t) * [ ((J + curl(t)*A) @ x)_i / lambda_max^+(J) + latch(t)*x_i ] )
      Normalized by positive leading eigenvalue lambda_max^+(J) with CFL-guarded dt_eff.</div>
       </section>
 
