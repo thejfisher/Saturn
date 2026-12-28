@@ -1120,6 +1120,9 @@ document.getElementById("btnSendSaturn").addEventListener("click", () => {
   try {
     localStorage.setItem("saturn_handoff_gset", txt);
     localStorage.setItem("saturn_handoff_name", `Daphnis Wave Array (N=${state.N}, z=${state.zScreen}λ)`);
+    localStorage.setItem("daphnis_saved_setup", JSON.stringify({
+      N: state.N, zScreen: state.zScreen, mu: state.mu, rail: Array.from(state.rail)
+    }));
     window.open("index.html?from=daphnis", "_blank", "noopener");
   } catch (err) {
     alert("Could not use browser storage handoff — click 'Download .txt' and drag the file onto Saturn instead.");
@@ -1155,9 +1158,44 @@ document.getElementById("btnCopyPy").addEventListener("click", async () => {
   } catch (_) { alert("Select code below to copy."); }
 });
 
-// Boot Daphnis
+// Boot Daphnis (supports 1-click return handoff from Saturn via ?from=saturn)
 document.getElementById("prePy").textContent = PYTHON_CODE;
-applyPreset("keeler");
+(function bootDaphnis() {
+  let restoredReturn = false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("from") === "saturn") {
+      const setupRaw = localStorage.getItem("daphnis_saved_setup");
+      const solRaw = localStorage.getItem("daphnis_return_solution");
+      if (setupRaw && solRaw) {
+        const setup = JSON.parse(setupRaw);
+        const sol = JSON.parse(solRaw);
+        state.N = setup.N; state.zScreen = setup.zScreen; state.mu = setup.mu;
+        state.rail = new Int8Array(setup.rail);
+        document.getElementById("rngN").value = state.N; document.getElementById("lblN").textContent = state.N;
+        document.getElementById("rngZ").value = state.zScreen; document.getElementById("lblZ").textContent = state.zScreen;
+        document.getElementById("rngMu").value = state.mu; document.getElementById("lblMu").textContent = state.mu;
+        renderRailUI();
+        state.compiled = compileWaveIsing(state.N, state.zScreen, state.mu, state.rail);
+        const arr = sol.best_spins_pm1 || [];
+        if (arr.length >= state.N) {
+          state.spins = new Int8Array(state.N);
+          for (let i = 0; i < state.N; i++) state.spins[i] = arr[i] >= 0 ? 1 : -1;
+          updateVisualsOnly();
+          document.getElementById("frustMeta").textContent =
+            `Applied Saturn (${sol.solver} · ${sol.backend}) ±1 polarity mask directly onto ${state.N} emitters!`;
+          const auditRows = runDaphnisAudit(state.compiled);
+          document.getElementById("txtCheck").textContent = auditRows.every(r => r.pass) ? "Math Audit: 3/3 Passed" : "Math Audit: Check";
+          document.getElementById("tblAudit").innerHTML = auditRows.map(r =>
+            `<tr><td>${r.name}</td><td class="mono">${r.target}</td><td class="mono">${r.measured}</td><td><span class="${r.pass ? "tag-pass" : "tag-fail"}">${r.pass ? "PASS" : "FAIL"}</span></td></tr>`
+          ).join("");
+          restoredReturn = true;
+        }
+      }
+    }
+  } catch (_) {}
+  if (!restoredReturn) applyPreset("keeler");
+})();
 </script>
 </body>
 </html>

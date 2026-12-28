@@ -402,6 +402,7 @@
             <button id="btnSolve" class="primary">Run Saturn Annealer</button>
             <button id="btnCompareAll" title="Run bSB, dSB, CIM-CAC, Saturn Soft-Flood, and SA head-to-head">Compare All</button>
             <button id="btnExportJson" title="Download full JSON result">Export .json</button>
+            <button id="btnReturnDaphnis" style="display:none; border-color:var(--cyan); color:#a5f3fc;" title="Send the winning ±1 polarity mask straight back to Daphnis Wave Tank">Apply Spins in Daphnis &rarr;</button>
           </div>
         </section>
       </div>
@@ -1656,6 +1657,7 @@ function drawRightVisualizer(canvas, graph, audit, mode) {
    ========================================================================= */
 const appState = {
   graph: null, lastAudit: null, lastRoute: null, lastSA: null,
+  lastSolverOverride: null, fromDaphnis: false,
   rightVizMode: "auto", runLog: []
 };
 
@@ -1873,6 +1875,7 @@ async function executeSolve() {
     const trialMean = trialBests.reduce((a, b) => a + b, 0) / trialBests.length;
     const trialStd = Math.sqrt(trialBests.reduce((a, b) => a + (b - trialMean) ** 2, 0) / trialBests.length);
     appState.lastAudit = audit;
+    appState.lastSolverOverride = null;
 
     let bestScoreStr = "", ctrlScoreStr = "—";
     if (g.isQubo) {
@@ -1981,15 +1984,28 @@ async function runCompareAll() {
       ["softflood", "Saturn Soft-Flood (+ Curl)"]
     ];
     const htmlRows = [];
+    let bestCmpAudit = null, bestCmpKey = null, bestCmpBackend = "cpu";
     for (const [key, label] of list) {
       const route = await smartSelectBackend(g, nReplicas, steps, reqBackend, key);
       const res = route.backend === "webgpu"
         ? await runSolverWebGPU(g, xInit, key, { nReplicas, steps, curlPeak, recordTrace: false })
         : runSolverCPU(g, xInit, key, { nReplicas, steps, curlPeak, recordTrace: false });
       const aud = auditDiscreteSolution(g, res.xFinal, nReplicas);
+      if (!bestCmpAudit || aud.bestCut > bestCmpAudit.bestCut) {
+        bestCmpAudit = aud; bestCmpKey = key; bestCmpBackend = route.backend;
+      }
       const bestStr = g.isQubo ? cutToQuboEnergy(g, aud.bestCut).toFixed(2) : aud.bestCut.toFixed(1);
       const meanStr = g.isQubo ? cutToQuboEnergy(g, aud.meanCut).toFixed(2) : aud.meanCut.toFixed(1);
       htmlRows.push(`<tr><td>${label}</td><td class="mono">${route.backend}</td><td class="mono"><strong>${bestStr}</strong></td><td class="mono">${meanStr}</td><td class="mono">${aud.hitCount}/${nReplicas}</td><td class="mono">${res.elapsedMs.toFixed(1)} ms</td></tr>`);
+    }
+    if (bestCmpAudit && (!appState.lastAudit || bestCmpAudit.bestCut >= appState.lastAudit.bestCut)) {
+      appState.lastAudit = bestCmpAudit;
+      appState.lastSolverOverride = bestCmpKey;
+      appState.lastRoute = { ...(appState.lastRoute || {}), backend: bestCmpBackend };
+      document.getElementById("valBestCut").textContent = g.isQubo
+        ? cutToQuboEnergy(g, bestCmpAudit.bestCut).toFixed(3)
+        : (Number.isInteger(bestCmpAudit.bestCut) ? String(bestCmpAudit.bestCut) : bestCmpAudit.bestCut.toFixed(2));
+      drawRightVisualizer(document.getElementById("cvRing"), g, bestCmpAudit, appState.rightVizMode);
     }
     const sa = runSimulatedAnnealingControl(g, Math.min(nReplicas, 20), Math.max(Math.round(steps * 0.4), 60));
     const saBest = g.isQubo ? cutToQuboEnergy(g, sa.bestCut).toFixed(2) : sa.bestCut.toFixed(1);
@@ -2101,7 +2117,7 @@ document.getElementById("btnExportJson").addEventListener("click", () => {
   const payload = {
     app: "Saturn Web v0.2", timestamp: new Date().toISOString(),
     instance: g.name, n_nodes: g.nNodes, n_edges: g.nEdges, is_qubo: g.isQubo,
-    solver: document.getElementById("selSolver").value,
+    solver: appState.lastSolverOverride || document.getElementById("selSolver").value,
     best_max_cut: a.bestCut, ising_energy: a.isingEnergy,
     qubo_energy: g.isQubo ? cutToQuboEnergy(g, a.bestCut) : null,
     mean_cut: a.meanCut, std_cut: a.stdCut, hit_rate: `${a.hitCount}/${a.nReplicas}`,
@@ -2112,6 +2128,22 @@ document.getElementById("btnExportJson").addEventListener("click", () => {
   link.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
   link.download = `saturn_solution_${g.nNodes}n.json`;
   link.click();
+});
+
+document.getElementById("btnReturnDaphnis").addEventListener("click", () => {
+  const g = appState.graph, a = appState.lastAudit;
+  if (!g || !a) return;
+  try {
+    localStorage.setItem("daphnis_return_solution", JSON.stringify({
+      solver: appState.lastSolverOverride || document.getElementById("selSolver").value,
+      backend: appState.lastRoute ? appState.lastRoute.backend : "cpu",
+      best_max_cut: a.bestCut,
+      best_spins_pm1: Array.from(a.bestSpins)
+    }));
+    window.location.href = "daphnis.html?from=saturn";
+  } catch (_) {
+    alert("Could not use browser storage return — click 'Export .json' and paste into Daphnis instead.");
+  }
 });
 
 document.getElementById("btnCopyPy").addEventListener("click", async () => {
@@ -2416,8 +2448,10 @@ document.getElementById("btnWtClose").addEventListener("click", () => document.g
         appState.graph = parseExternalGraphText(handoff, hName, "maxcut");
         updateGraphHeader(appState.graph);
         renderSampleCitation(
-          "Imported live from Daphnis Wave Compiler (W_ij = −J_ij). Export .json here and paste back into Daphnis to apply the annealed ±1 polarity mask!"
+          "Imported live from Daphnis Wave Compiler (W_ij = −J_ij). Click 'Apply Spins in Daphnis →' (or export .json) to send Saturn's annealed ±1 polarity mask straight back into the wave tank!"
         );
+        appState.fromDaphnis = true;
+        document.getElementById("btnReturnDaphnis").style.display = "inline-block";
         loadedFromDaphnis = true;
       }
     }
