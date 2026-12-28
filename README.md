@@ -1,6 +1,7 @@
 # Saturn — Open-Source Browser WebGPU & Desktop Ising Annealer
 
 **Live Zero-Install Web App (WebGPU + CPU):** https://thejfisher.github.io/Saturn/
+**Companion Classical Wave-to-Ising Compiler (Daphnis):** https://thejfisher.github.io/Saturn/daphnis.html
 
 **Saturn** is a free, transparent, glass-box lab for **classical and quantum-inspired continuous-dynamical Ising & QUBO optimization** — built for universities, students, and researchers who want to run real `Max-Cut`, spin-glass, and QUBO experiments on ordinary laptops and consumer GPUs without cryogenic quantum hardware or cloud fees.
 

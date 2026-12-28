@@ -213,6 +213,9 @@
     </div>
   </div>
   <div class="status-pills">
+    <a class="pill" href="daphnis.html" style="border-color:rgba(34,211,238,0.5); color:#a5f3fc; text-decoration:none;" title="Open Daphnis Classical Wave-to-Ising Compiler">
+      <span>Daphnis Wave Lab &rarr;</span>
+    </a>
     <div id="pillTour" class="pill" style="border-color:rgba(245,158,11,0.5); color:#fde68a;" title="Start 4-step interactive walkthrough with real empirical datasets">
       <span>&#9654; Guided Tour</span>
     </div>
@@ -2403,8 +2406,26 @@ document.getElementById("btnWtClose").addEventListener("click", () => document.g
 // Boot sequence
 (async function bootSaturn() {
   document.getElementById("prePythonCode").textContent = STANDALONE_PYTHON_CODE;
-  appState.graph = generatePresetGraph("spinglass16");
-  updateGraphHeader(appState.graph);
+  let loadedFromDaphnis = false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("from") === "daphnis") {
+      const handoff = localStorage.getItem("saturn_handoff_gset");
+      const hName = localStorage.getItem("saturn_handoff_name") || "Daphnis Wave Spin-Glass";
+      if (handoff) {
+        appState.graph = parseExternalGraphText(handoff, hName, "maxcut");
+        updateGraphHeader(appState.graph);
+        renderSampleCitation(
+          "Imported live from Daphnis Wave Compiler (W_ij = −J_ij). Export .json here and paste back into Daphnis to apply the annealed ±1 polarity mask!"
+        );
+        loadedFromDaphnis = true;
+      }
+    }
+  } catch (_) {}
+  if (!loadedFromDaphnis) {
+    appState.graph = generatePresetGraph("spinglass16");
+    updateGraphHeader(appState.graph);
+  }
   await refreshAutoCheckUI();
   await executeSolve();
 })();

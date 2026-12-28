@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Daphnis — Classical Wave-to-Ising Compiler (Saturn Companion)</title>
+<style>
+  :root {
+    --bg: #0a0e17;
+    --panel: #111827;
+    --panel-alt: #172033;
+    --border: #263248;
+    --text: #e5edf8;
+    --muted: #93a4bd;
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.15);
+    --cyan: #22d3ee;
+    --cyan-soft: rgba(34, 211, 238, 0.14);
+    --green: #10b981;
+    --green-soft: rgba(16, 185, 129, 0.15);
+    --red: #ef4444;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 82% 0%, #142238 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.45;
+    min-height: 100vh;
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 14px; padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(17, 24, 39, 0.9); backdrop-filter: blur(8px);
+  }
+  .brand { display: flex; align-items: center; gap: 13px; }
+  .brand h1 { margin: 0; font-size: 1.28rem; letter-spacing: 0.08em; font-weight: 700; color: #fff; }
+  .brand h1 span { color: var(--cyan); font-weight: 400; font-size: 0.84rem; letter-spacing: 0.02em; margin-left: 8px; }
+  .brand p { margin: 2px 0 0; font-size: 0.79rem; color: var(--muted); }
+  .status-pills { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px;
+    border-radius: 999px; font-size: 0.76rem; font-family: var(--mono);
+    border: 1px solid var(--border); background: var(--panel-alt);
+    color: var(--text); text-decoration: none; cursor: pointer; user-select: none;
+    transition: border-color 0.15s;
+  }
+  .pill:hover { border-color: var(--cyan); }
+  .pill.ok { border-color: rgba(16, 185, 129, 0.45); background: var(--green-soft); color: #a7f3d0; }
+  .pill.saturn { border-color: rgba(245, 158, 11, 0.5); background: var(--amber-soft); color: #fde68a; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+  nav.tabs {
+    display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 24px 0;
+    border-bottom: 1px solid var(--border); background: rgba(11, 16, 28, 0.85);
+  }
+  .tab-btn {
+    border: 1px solid transparent; border-bottom: none; background: transparent;
+    color: var(--muted); padding: 9px 16px; border-radius: 8px 8px 0 0;
+    font-size: 0.84rem; font-weight: 600; cursor: pointer;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { background: var(--panel); color: var(--cyan); border-color: var(--border); position: relative; top: 1px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 18px 24px 36px; }
+  .main-grid { display: grid; grid-template-columns: 365px 1fr; gap: 20px; }
+  @media (max-width: 1080px) { .main-grid { grid-template-columns: 1fr; } }
+
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 15px 17px; }
+  .card h2 {
+    margin: 0 0 11px; font-size: 0.84rem; text-transform: uppercase;
+    letter-spacing: 0.07em; color: var(--muted);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .stack { display: flex; flex-direction: column; gap: 15px; }
+
+  label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+  select, textarea, input[type="text"] {
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-size: 0.82rem; font-family: var(--sans);
+  }
+  textarea { font-family: var(--mono); font-size: 0.74rem; min-height: 76px; resize: vertical; }
+  select:focus, textarea:focus { outline: none; border-color: var(--cyan); }
+
+  .slider-row { margin-top: 8px; }
+  .slider-head { display: flex; justify-content: space-between; font-size: 0.77rem; color: var(--muted); margin-bottom: 2px; }
+  .slider-head span:last-child { font-family: var(--mono); color: var(--text); }
+  input[type="range"] { width: 100%; accent-color: var(--cyan); }
+
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button {
+    border: 1px solid var(--border); background: var(--panel-alt); color: var(--text);
+    padding: 8px 12px; border-radius: 8px; font-size: 0.81rem; font-weight: 600;
+    cursor: pointer; transition: all 0.15s;
+  }
+  button:hover { border-color: var(--cyan); }
+  button.primary {
+    flex: 1; background: linear-gradient(135deg, #22d3ee 0%, #0284c7 100%);
+    color: #06101c; border: none; font-size: 0.87rem;
+  }
+  button.primary:hover { filter: brightness(1.08); }
+  button.saturn-btn {
+    flex: 1; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: #090d16; border: none; font-size: 0.84rem;
+  }
+  button.saturn-btn:hover { filter: brightness(1.08); }
+  .mini-btn { padding: 3px 9px; font-size: 0.72rem; border-radius: 6px; }
+
+  .paint-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+  .paint-btn { padding: 7px 6px; font-size: 0.75rem; text-align: center; }
+  .paint-btn.active-bright { border-color: var(--amber); background: var(--amber-soft); color: #fde68a; }
+  .paint-btn.active-dark { border-color: var(--cyan); background: var(--cyan-soft); color: #a5f3fc; }
+  .paint-btn.active-erase { border-color: #94a3b8; background: rgba(148, 163, 184, 0.18); color: #fff; }
+
+  .rail-cells {
+    display: grid; grid-template-columns: repeat(33, 1fr); gap: 2px;
+    background: #080c14; border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px; user-select: none; margin-top: 6px;
+  }
+  .rail-cell {
+    height: 24px; border-radius: 3px; background: #162033; cursor: pointer;
+    border: 1px solid #24324a; transition: transform 0.08s;
+  }
+  .rail-cell:hover { transform: scaleY(1.12); border-color: #fff; }
+  .rail-cell.bright { background: #f59e0b; border-color: #fde68a; }
+  .rail-cell.dark { background: #06b6d4; border-color: #a5f3fc; }
+
+  .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 13px; }
+  @media (max-width: 1200px) { .metrics-grid { grid-template-columns: repeat(2, 1fr); } }
+  .metric { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+  .metric .k { font-size: 0.71rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .metric .v { font-family: var(--mono); font-size: 1.32rem; font-weight: 700; margin: 4px 0 2px; color: #fff; }
+  .metric .sub { font-size: 0.74rem; color: var(--muted); font-family: var(--mono); }
+
+  .viz-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 15px; }
+  @media (max-width: 1150px) { .viz-grid { grid-template-columns: 1fr; } }
+  canvas { width: 100%; background: #080c14; border: 1px solid #1e293b; border-radius: 9px; display: block; }
+
+  .polarity-strip {
+    display: flex; flex-wrap: wrap; gap: 3px; margin-top: 8px;
+    padding: 8px; background: #080c14; border: 1px solid var(--border); border-radius: 8px;
+  }
+  .pol-chip {
+    flex: 1 1 16px; min-width: 14px; height: 22px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 0.68rem; font-weight: 700; cursor: pointer;
+    user-select: none;
+  }
+  .pol-chip.pos { background: rgba(245, 158, 11, 0.25); border: 1px solid #f59e0b; color: #fde68a; }
+  .pol-chip.neg { background: rgba(34, 211, 238, 0.22); border: 1px solid #22d3ee; color: #a5f3fc; }
+
+  .info-box {
+    font-family: var(--mono); font-size: 0.74rem; color: #a5f3fc;
+    background: rgba(34, 211, 238, 0.08); border: 1px solid rgba(34, 211, 238, 0.25);
+    border-radius: 8px; padding: 8px 10px; margin-top: 8px;
+  }
+  .math-box, pre.code-box {
+    background: #080c14; border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px 14px; font-family: var(--mono); font-size: 0.77rem; color: #cbd5e1;
+    overflow-x: auto; white-space: pre; margin: 0;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.79rem; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; }
+  td.mono { font-family: var(--mono); font-size: 0.75rem; }
+  .tag-pass { color: #6ee7b7; background: rgba(16, 185, 129, 0.16); padding: 2px 8px; border-radius: 99px; font-family: var(--mono); font-size: 0.71rem; }
+  .tag-fail { color: #fca5a5; background: rgba(239, 68, 68, 0.2); padding: 2px 8px; border-radius: 99px; font-family: var(--mono); font-size: 0.71rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <path d="M2 12 Q10 6 20 12 T38 12" stroke="#f59e0b" stroke-width="2" fill="none"/>
+      <path d="M2 28 Q10 34 20 28 T38 28" stroke="#f59e0b" stroke-width="2" fill="none"/>
+      <circle cx="20" cy="20" r="4.5" fill="#22d3ee"/>
+      <line x1="4" y1="20" x2="36" y2="20" stroke="#22d3ee" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.55"/>
+    </svg>
+    <div>
+      <h1>DAPHNIS <span>v0.1 · Classical Wave-to-Ising Compiler</span></h1>
+      <p>Turn a line of 0&deg;/180&deg; wave emitters (speakers, antennas, or ripples) into a frustrated &plusmn;J spin-glass for Saturn</p>
+    </div>
+  </div>
+  <div class="status-pills">
+    <a class="pill saturn" href="index.html" title="Open the Saturn Ising Annealer">&larr; Back to Saturn Annealer</a>
+    <div id="pillCheck" class="pill ok">
+      <span class="dot"></span>
+      <span id="txtCheck">Math Audit: Checking...</span>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab-btn active" data-tab="tabBench">1. Wave Tank &amp; Compiler</button>
+  <button class="tab-btn" data-tab="tabHow">2. Plain-English Physics &amp; Equations</button>
+  <button class="tab-btn" data-tab="tabPy">3. Copy Python Code</button>
+</nav>
+
+<div class="wrap">
+  <!-- ===================== TAB 1: WAVE BENCH ===================== -->
+  <section id="tabBench" class="tab-panel active">
+    <div class="main-grid">
+      <!-- LEFT CONTROLS -->
+      <div class="stack">
+        <section class="card">
+          <h2><span>1. Array &amp; Target Pattern</span></h2>
+
+          <label for="selPreset">Wave-Sculpting Presets</label>
+          <select id="selPreset">
+            <option value="keeler" selected>Keeler Quiet Trench (Twin Bright Peaks + Center Null)</option>
+            <option value="offaxis">Off-Axis Beam Steering (Right Focus + Left Quiet Zone)</option>
+            <option value="triple">Triple-Spot Splitter (3 Peaks + 2 Dark Gaps)</option>
+            <option value="center">Center Spotlight (Center Peak + Side-Lobe Nulls)</option>
+          </select>
+
+          <div style="margin-top: 10px;">
+            <label>Paint Detector Wall (Click or Drag Bins Below)</label>
+            <div class="paint-bar">
+              <button id="btnBrushBright" class="paint-btn active-bright">Bright (+)</button>
+              <button id="btnBrushDark" class="paint-btn">Dark Null (&minus;)</button>
+              <button id="btnBrushErase" class="paint-btn">Erase</button>
+            </div>
+            <div id="railCells" class="rail-cells" title="Click or drag to place Bright targets (amber) and Dark quiet zones (cyan)"></div>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head"><span>Emitters / Polarity Switches (N)</span><span id="lblN">32</span></div>
+            <input id="rngN" type="range" min="16" max="64" step="8" value="32" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>Detector Distance z (&lambda;)</span><span id="lblZ">20</span></div>
+            <input id="rngZ" type="range" min="8" max="36" step="2" value="20" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>Dark-Zone Penalty (&mu;)</span><span id="lblMu">2.5</span></div>
+            <input id="rngMu" type="range" min="0.5" max="6.0" step="0.25" value="2.5" />
+          </div>
+
+          <div id="frustMeta" class="info-box">Compiling signed coupling matrix J_ij...</div>
+        </section>
+
+        <section class="card">
+          <h2><span>2. Anneal &amp; Saturn Bridge</span></h2>
+
+          <label for="selSolver">Built-In Annealer Preview</label>
+          <select id="selSolver">
+            <option value="bsb" selected>bSB — Ballistic Simulated Bifurcation (Goto 2021)</option>
+            <option value="softflood">Saturn Soft-Flood (+ Positive-Eigenvalue Norm)</option>
+            <option value="random">Random 64-Shot Baseline (No Annealing)</option>
+            <option value="uniform">Unoptimized Open Array (All +1 / 0&deg;)</option>
+          </select>
+
+          <div class="btn-row">
+            <button id="btnAnneal" class="primary">Anneal &amp; Apply Polarity Mask</button>
+          </div>
+          <div class="btn-row">
+            <button id="btnSendSaturn" class="saturn-btn" title="Passes exact W_ij = -J_ij directly into Saturn in a new tab">Open Directly in Saturn &rarr;</button>
+            <button id="btnDlGset" title="Download standard Gset .txt file (W_ij = -J_ij) to drag onto Saturn">Download .txt</button>
+          </div>
+
+          <div style="margin-top: 12px;">
+            <label for="txtPasteSpins">Paste Saturn <code>.json</code> or <code>&plusmn;1</code> Spin List Back Into Wave Tank</label>
+            <textarea id="txtPasteSpins" placeholder='Paste Saturn exported .json (reads "best_spins_pm1") or comma list like: 1, -1, 1, 1, ...'></textarea>
+            <button id="btnApplySpins" style="width:100%; margin-top:6px;">Apply Imported &plusmn;1 Mask to Wave Tank</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- RIGHT VISUALS -->
+      <div class="stack">
+        <div class="metrics-grid">
+          <div class="metric">
+            <div class="k">Wave Objective (Bright &minus; &mu;&middot;Dark)</div>
+            <div class="v" id="valObj">&mdash;</div>
+            <div class="sub" id="subObjBase">Unoptimized: &mdash;</div>
+          </div>
+          <div class="metric">
+            <div class="k">Bright Target Power</div>
+            <div class="v" id="valBright" style="color:var(--amber);">&mdash;</div>
+            <div class="sub" id="subBrightGain">vs Open Array: &mdash;</div>
+          </div>
+          <div class="metric">
+            <div class="k">Dark Quiet-Zone Leakage</div>
+            <div class="v" id="valDark" style="color:var(--cyan);">&mdash;</div>
+            <div class="sub" id="subDarkDrop">Suppression: &mdash;</div>
+          </div>
+          <div class="metric">
+            <div class="k">Spin-Glass Frustration</div>
+            <div class="v" id="valFrust">&mdash;</div>
+            <div class="sub" id="subFrustSplit">+J / &minus;J couplings</div>
+          </div>
+        </div>
+
+        <div class="viz-grid">
+          <section class="card">
+            <h2>
+              <span>2D Classical Wave Tank (Intensity Field)</span>
+              <span style="font-family:var(--mono); font-size:0.71rem; color:var(--amber);">Emitters (Left) &rarr; Detector Wall (Right)</span>
+            </h2>
+            <canvas id="cvTank" width="660" height="310"></canvas>
+            <div style="margin-top:8px; font-size:0.75rem; color:var(--muted);">
+              Emitter Polarity Switches (click any chip to flip <code>0&deg; (+1)</code> &harr; <code>180&deg; (&minus;1)</code> manually):
+            </div>
+            <div id="polarityStrip" class="polarity-strip"></div>
+          </section>
+
+          <section class="card">
+            <h2>
+              <span>Compiled Coupling Matrix J<sub>ij</sub></span>
+              <span style="font-family:var(--mono); font-size:0.71rem; color:var(--cyan);">Amber +J (In-Phase) · Cyan &minus;J (Anti-Phase)</span>
+            </h2>
+            <canvas id="cvMatrix" width="380" height="310"></canvas>
+            <div style="margin-top:8px; font-size:0.74rem; color:var(--muted);">
+              Exports to Saturn as Max-Cut weights <code>W<sub>ij</sub> = &minus;J<sub>ij</sub></code> so maximizing Cut in Saturn identically maximizes Bright &minus; &mu;&middot;Dark.
+            </div>
+          </section>
+        </div>
+
+        <section class="card">
+          <h2>
+            <span>Detector Wall Intensity Profile (Unoptimized Open Array vs. Annealed Mask)</span>
+            <span style="font-family:var(--mono); font-size:0.72rem; color:var(--muted);">Dashed Grey = All +1 · Solid Bright = Active Mask</span>
+          </h2>
+          <canvas id="cvProfile" width="1040" height="210"></canvas>
+        </section>
+
+        <section class="card">
+          <h2><span>Built-In Classical Wave &harr; Ising Algebraic Audit</span></h2>
+          <table>
+            <thead>
+              <tr><th>Verification Test</th><th>Target Invariant</th><th>Measured</th><th>Status</th></tr>
+            </thead>
+            <tbody id="tblAudit"></tbody>
+          </table>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 2: PLAIN-ENGLISH PHYSICS ===================== -->
+  <section id="tabHow" class="tab-panel">
+    <div class="stack">
+      <section class="card">
+        <h2><span>The Everyday Physical Analogy: Stage Speakers &amp; Polarity Switches</span></h2>
+        <p style="font-size:0.88rem; color:var(--text); margin-top:0;">
+          <strong>No quantum mechanics or wavefunctions are running here.</strong> Daphnis simulates ordinary classical sine waves —
+          the exact same physics as sound waves from concert speakers, radio waves from a 5G phased-array antenna, or ripples on water.
+        </p>
+        <ul style="font-size:0.86rem; color:var(--muted); line-height:1.65;">
+          <li><strong>The Array (N Emitters):</strong> Imagine 32 speakers lined up along a stage wall playing one steady tone. Each channel strip has a polarity-invert switch: <code>+1</code> pushes the cone forward first (<code>0&deg;</code>), and <code>&minus;1</code> pulls it backward first (<code>180&deg;</code>).</li>
+          <li><strong>The Goal (Bright Peaks + Quiet Null):</strong> You want the ripples to stack up loudly at chosen audience spots (<strong>amber targets</strong>) while canceling out into a dead-quiet null zone where an open microphone sits (<strong>cyan trench</strong>).</li>
+          <li><strong>Why It Becomes an Ising Spin-Glass:</strong> With 32 switches there are <code>2<sup>32</sup> &approx; 4.3 billion</code> combinations, and flipping one speaker to quiet the center mic often weakens the loud spots. Measuring how every pair of speakers reinforces or cancels at your marked spots compiles a signed tug-of-war matrix <code>J<sub>ij</sub></code>.</li>
+          <li><strong>Closing the Loop With Saturn:</strong> Daphnis compiles that physical interaction matrix <code>J<sub>ij</sub></code> and hands it to <strong>Saturn</strong> (as Max-Cut weights <code>W<sub>ij</sub> = &minus;J<sub>ij</sub></code>). Saturn relaxes all 32 switches at once and returns the <code>&plusmn;1</code> pattern — which you plug straight back into Daphnis to watch the quiet trench carve itself out of the wave tank.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2><span>Exact Classical Trigonometry (Zero Complex Notation Required)</span></h2>
+        <div class="math-box">1. Classical Time-Averaged Wave Intensity at Detector Point r:
+     u(r, t) = sum_i s_i * A_i(r) * cos(omega*t - k*r_i),   where s_i in {+1, -1},  A_i(r) = 1 / sqrt(r_i),  k = 2*pi / lambda
+     I(r)    = [ sum_i s_i * A_i * cos(k*r_i) ]^2 + [ sum_i s_i * A_i * sin(k*r_i) ]^2
+             = sum_i A_i^2  +  sum_{i != j} s_i * s_j * A_i * A_j * cos( k * (r_i - r_j) )
+
+2. Wave-Sculpting Objective F(s) = Sum_{Bright} I(r) - mu * Sum_{Dark} I(r):
+     F(s) = Const  +  sum_{i != j} J_ij * s_i * s_j    (exact Ising Hamiltonian H = -0.5 * s^T J s!)
+     where:
+       J_ij = Sum_{r in Bright} A_i A_j cos(k*(r_i - r_j))  -  mu * Sum_{r in Dark} A_i A_j cos(k*(r_i - r_j)),   J_ii = 0
+
+3. Exact Sign Bridge to Saturn Max-Cut (.txt Export):
+     Saturn reads Gset weights W_ij and maximizes Cut(s) = 0.25 * sum W_ij (1 - s_i s_j)  &lt;==&gt;  minimizes +0.5 s^T W s.
+     Setting W_ij = -J_ij guarantees maximizing Cut in Saturn is 100% identical to maximizing Bright - mu * Dark!</div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 3: COPY PYTHON ===================== -->
+  <section id="tabPy" class="tab-panel">
+    <section class="card">
+      <h2>
+        <span>Standalone Pure-NumPy Wave-to-Ising Compiler + Annealer</span>
+        <button id="btnCopyPy" class="primary" style="flex:0;">Copy Python Code</button>
+      </h2>
+      <pre id="prePy" class="code-box"></pre>
+    </section>
+  </section>
+</div>
+
+<script>
+"use strict";
+
+/* =========================================================================
+   1. CLASSICAL WAVE-TO-ISING COMPILER (PURE REAL TRIGONOMETRY)
+   ========================================================================= */
+const N_RAIL_BINS = 33;
+const X_HALF = 8.0; // array & detector rail span [-8, +8] wavelengths
+
+const state = {
+  N: 32,
+  zScreen: 20.0,
+  mu: 2.5,
+  brush: "bright", // "bright" | "dark" | "erase"
+  rail: new Int8Array(N_RAIL_BINS), // +1 bright, -1 dark, 0 empty
+  spins: null,
+  unifStats: null,
+  activeStats: null,
+  compiled: null,
+  isPainting: false
+};
+
+function railBinX(binIdx) {
+  return -X_HALF + (2.0 * X_HALF * binIdx) / (N_RAIL_BINS - 1);
+}
+
+function emitterPositions(N) {
+  const arr = new Float64Array(N);
+  for (let i = 0; i < N; i++) arr[i] = -X_HALF + (2.0 * X_HALF * i) / Math.max(N - 1, 1);
+  return arr;
+}
+
+function compileWaveIsing(N, zScreen, mu, rail) {
+  const kWave = 2.0 * Math.PI; // lambda = 1.0
+  const xEmit = emitterPositions(N);
+  const brightPts = [], darkPts = [];
+  for (let b = 0; b < rail.length; b++) {
+    if (rail[b] === 1) brightPts.push(railBinX(b));
+    else if (rail[b] === -1) darkPts.push(railBinX(b));
+  }
+
+  // Precompute A_i * cos(k*r_i) and A_i * sin(k*r_i) at every marked detector point
+  function buildBasis(pts) {
+    const M = pts.length;
+    const C = new Float64Array(M * N);
+    const S = new Float64Array(M * N);
+    for (let m = 0; m < M; m++) {
+      const xo = pts[m];
+      for (let i = 0; i < N; i++) {
+        const dx = xo - xEmit[i];
+        const r = Math.sqrt(dx * dx + zScreen * zScreen);
+        const amp = 1.0 / Math.sqrt(r);
+        const ph = kWave * r;
+        C[m * N + i] = amp * Math.cos(ph);
+        S[m * N + i] = amp * Math.sin(ph);
+      }
+    }
+    return { M, C, S };
+  }
+
+  const bBasis = buildBasis(brightPts);
+  const dBasis = buildBasis(darkPts);
+
+  // Exact real-cosine pairwise coupling:
+  //   J_ij = sum_{bright} (C_mi C_mj + S_mi S_mj) - mu * sum_{dark} (C_mi C_mj + S_mi S_mj)
+  // Using cos(a - b) = cos(a)cos(b) + sin(a)sin(b), exact with zero complex numbers!
+  const J = new Float64Array(N * N);
+  let diagConst = 0.0;
+  let nPos = 0, nNeg = 0, maxAbsJ = 0.0;
+
+  for (let i = 0; i < N; i++) {
+    let dSum = 0.0;
+    for (let m = 0; m < bBasis.M; m++) {
+      const c = bBasis.C[m * N + i], s = bBasis.S[m * N + i];
+      dSum += c * c + s * s;
+    }
+    for (let m = 0; m < dBasis.M; m++) {
+      const c = dBasis.C[m * N + i], s = dBasis.S[m * N + i];
+      dSum -= mu * (c * c + s * s);
+    }
+    diagConst += dSum;
+
+    for (let j = i + 1; j < N; j++) {
+      let val = 0.0;
+      for (let m = 0; m < bBasis.M; m++) {
+        val += bBasis.C[m * N + i] * bBasis.C[m * N + j] + bBasis.S[m * N + i] * bBasis.S[m * N + j];
+      }
+      for (let m = 0; m < dBasis.M; m++) {
+        val -= mu * (dBasis.C[m * N + i] * dBasis.C[m * N + j] + dBasis.S[m * N + i] * dBasis.S[m * N + j]);
+      }
+      J[i * N + j] = val;
+      J[j * N + i] = val;
+      if (val > 1e-12) nPos++;
+      else if (val < -1e-12) nNeg++;
+      if (Math.abs(val) > maxAbsJ) maxAbsJ = Math.abs(val);
+    }
+  }
+
+  return { N, zScreen, mu, xEmit, brightPts, darkPts, bBasis, dBasis, J, diagConst, nPos, nNeg, maxAbsJ };
+}
+
+function evaluateWaveMask(compiled, spins) {
+  const { N, bBasis, dBasis, mu } = compiled;
+  let brightPower = 0.0, darkPower = 0.0;
+  for (let m = 0; m < bBasis.M; m++) {
+    let re = 0.0, im = 0.0;
+    for (let i = 0; i < N; i++) {
+      const si = spins[i];
+      re += si * bBasis.C[m * N + i];
+      im += si * bBasis.S[m * N + i];
+    }
+    brightPower += re * re + im * im;
+  }
+  for (let m = 0; m < dBasis.M; m++) {
+    let re = 0.0, im = 0.0;
+    for (let i = 0; i < N; i++) {
+      const si = spins[i];
+      re += si * dBasis.C[m * N + i];
+      im += si * dBasis.S[m * N + i];
+    }
+    darkPower += re * re + im * im;
+  }
+  const score = brightPower - mu * darkPower;
+  return { score, brightPower, darkPower };
+}
+
+function evaluateIsingObjective(compiled, spins) {
+  // Exact quadratic check: diagConst + sum_{i != j} J_ij s_i s_j  ==  brightPower - mu * darkPower
+  const { N, J, diagConst } = compiled;
+  let quad = 0.0;
+  for (let i = 0; i < N; i++) {
+    const si = spins[i];
+    for (let j = i + 1; j < N; j++) quad += 2.0 * J[i * N + j] * si * spins[j];
+  }
+  return diagConst + quad;
+}
+
+/* =========================================================================
+   2. BUILT-IN ANNEALERS (MATCHING SATURN'S EXACT bSB & SOFT-FLOOD EQUATIONS)
+   ========================================================================= */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function solveWaveBSB(compiled, shots = 64, steps = 400, seed = 42) {
+  const { N, J } = compiled;
+  let sumSq = 0.0, maxRow = 0.0;
+  for (let i = 0; i < N; i++) {
+    let rAbs = 0.0;
+    for (let j = 0; j < N; j++) { const v = J[i * N + j]; sumSq += v * v; rAbs += Math.abs(v); }
+    if (rAbs > maxRow) maxRow = rAbs;
+  }
+  const jScale = Math.max(Math.sqrt(sumSq / N), 1e-8);
+  const c0 = 0.5 / jScale;
+  const dt = Math.min(0.55, 1.4 / Math.sqrt(Math.max(1.0 + c0 * maxRow, 1.0)));
+
+  const rng = mulberry32(seed);
+  const X = new Float32Array(shots * N);
+  const Y = new Float32Array(shots * N);
+  for (let k = 0; k < X.length; k++) X[k] = 0.04 * (rng() - 0.5);
+
+  const field = new Float32Array(N);
+  for (let s = 0; s < steps; s++) {
+    const stiff = -(1.0 - s / Math.max(steps - 1, 1));
+    for (let b = 0; b < shots; b++) {
+      const base = b * N;
+      for (let i = 0; i < N; i++) {
+        let acc = 0.0;
+        const row = i * N;
+        for (let j = 0; j < N; j++) acc += J[row + j] * X[base + j];
+        field[i] = acc;
+      }
+      for (let i = 0; i < N; i++) {
+        let yk = Y[base + i] + (stiff * X[base + i] + c0 * field[i]) * dt;
+        let xk = X[base + i] + yk * dt;
+        if (xk > 1.0) { xk = 1.0; yk = 0.0; }
+        else if (xk < -1.0) { xk = -1.0; yk = 0.0; }
+        X[base + i] = xk; Y[base + i] = yk;
+      }
+    }
+  }
+  let bestScore = -Infinity, bestSpins = new Int8Array(N);
+  const cand = new Int8Array(N);
+  for (let b = 0; b < shots; b++) {
+    for (let i = 0; i < N; i++) cand[i] = X[b * N + i] >= 0 ? 1 : -1;
+    const ev = evaluateWaveMask(compiled, cand);
+    if (ev.score > bestScore) { bestScore = ev.score; bestSpins = new Int8Array(cand); }
+  }
+  return bestSpins;
+}
+
+function solveWaveSoftFlood(compiled, shots = 64, steps = 400, seed = 42) {
+  const { N, J } = compiled;
+  // Shifted power iteration for positive leading eigenvalue lambda_max^+(J)
+  const rng = mulberry32(seed);
+  let v = new Float64Array(N), nv = new Float64Array(N);
+  for (let i = 0; i < N; i++) v[i] = rng() - 0.5;
+  let lamAbs = 1.0;
+  for (let it = 0; it < 16; it++) {
+    let n2 = 0;
+    for (let i = 0; i < N; i++) {
+      let a = 0; for (let j = 0; j < N; j++) a += J[i * N + j] * v[j];
+      nv[i] = a; n2 += a * a;
+    }
+    lamAbs = Math.sqrt(n2) || 1.0;
+    for (let i = 0; i < N; i++) v[i] = nv[i] / lamAbs;
+  }
+  const shift = lamAbs + 1e-3;
+  for (let i = 0; i < N; i++) v[i] = rng() - 0.5;
+  let lamPos = 1.0;
+  for (let it = 0; it < 20; it++) {
+    let n2 = 0, rn = 0, rd = 0;
+    for (let i = 0; i < N; i++) {
+      let jv = 0; for (let j = 0; j < N; j++) jv += J[i * N + j] * v[j];
+      nv[i] = jv + shift * v[i]; n2 += nv[i] * nv[i]; rn += v[i] * jv; rd += v[i] * v[i];
+    }
+    lamPos = rn / Math.max(rd, 1e-12);
+    const nrm = Math.sqrt(n2) || 1.0;
+    for (let i = 0; i < N; i++) v[i] = nv[i] / nrm;
+  }
+  lamPos = Math.max(lamPos, 1e-5);
+  const dt = Math.min(0.18, 0.9 / Math.max(1.0 + lamAbs / lamPos, 1.0));
+  const invLamPos = 1.0 / lamPos;
+
+  const X = new Float32Array(shots * N);
+  for (let k = 0; k < X.length; k++) X[k] = 0.04 * (rng() - 0.5);
+  const nxt = new Float32Array(N);
+
+  for (let s = 0; s < steps; s++) {
+    const prog = s / Math.max(steps - 1, 1);
+    const gain = 0.75 + 3.2 * prog;
+    const latch = Math.max(0.0, (prog - 0.65) * 1.2);
+    for (let b = 0; b < shots; b++) {
+      const base = b * N;
+      for (let i = 0; i < N; i++) {
+        let drive = latch * X[base + i];
+        const row = i * N;
+        for (let j = 0; j < N; j++) drive += (J[row + j] * invLamPos) * X[base + j];
+        const z = Math.max(-15, Math.min(15, gain * drive));
+        nxt[i] = X[base + i] + dt * (-X[base + i] + Math.tanh(z));
+      }
+      for (let i = 0; i < N; i++) X[base + i] = nxt[i];
+    }
+  }
+
+  let bestScore = -Infinity, bestSpins = new Int8Array(N);
+  const cand = new Int8Array(N);
+  for (let b = 0; b < shots; b++) {
+    for (let i = 0; i < N; i++) cand[i] = X[b * N + i] >= 0 ? 1 : -1;
+    const ev = evaluateWaveMask(compiled, cand);
+    if (ev.score > bestScore) { bestScore = ev.score; bestSpins = new Int8Array(cand); }
+  }
+  return bestSpins;
+}
+
+function solveWaveRandom(compiled, shots = 64, seed = 42) {
+  const rng = mulberry32(seed), N = compiled.N;
+  let bestScore = -Infinity, bestSpins = new Int8Array(N), cand = new Int8Array(N);
+  for (let b = 0; b < shots; b++) {
+    for (let i = 0; i < N; i++) cand[i] = rng() >= 0.5 ? 1 : -1;
+    const ev = evaluateWaveMask(compiled, cand);
+    if (ev.score > bestScore) { bestScore = ev.score; bestSpins = new Int8Array(cand); }
+  }
+  return bestSpins;
+}
+
+/* =========================================================================
+   3. GSET EXPORT FOR SATURN (EXACT W_ij = -J_ij SIGN MAPPING!)
+   ========================================================================= */
+function exportWaveAsSaturnGset(compiled) {
+  const { N, J, zScreen, mu, brightPts, darkPts } = compiled;
+  const edges = [];
+  // Scale weights cleanly to ~[-100, +100] with 4 decimal places so text files are tidy and high-precision
+  const scale = compiled.maxAbsJ > 1e-12 ? (10.0 / compiled.maxAbsJ) : 1.0;
+  for (let i = 0; i < N; i++) {
+    for (let j = i + 1; j < N; j++) {
+      // CRITICAL SIGN CONVENTION: Saturn maximizes Cut(s) using J_sym = -W_ij.
+      // Therefore writing W_ij = -J_ij guarantees Saturn maximizes Bright - mu * Dark!
+      const wMaxCut = -J[i * N + j] * scale;
+      if (Math.abs(wMaxCut) > 1e-5) edges.push([i + 1, j + 1, wMaxCut]);
+    }
+  }
+  const lines = [
+    `# DATASET: Daphnis Classical Wave Array (N=${N} emitters, z=${zScreen} lambda, mu=${mu})`,
+    `# BRIGHT TARGETS (${brightPts.length}): ${brightPts.map(x => x.toFixed(1)).join(", ")}`,
+    `# DARK NULL ZONES (${darkPts.length}): ${darkPts.map(x => x.toFixed(1)).join(", ")}`,
+    `# SIGN MAPPING: W_ij = -J_ij (scaled x${scale.toFixed(3)}) so Saturn Max-Cut identically maximizes Bright - mu * Dark`,
+    `# SOURCE CITATION: Generated live in Daphnis v0.1 Classical Wave-to-Ising Compiler (https://thejfisher.github.io/Saturn/daphnis.html).`,
+    `${N} ${edges.length}`
+  ];
+  for (const [u, v, w] of edges) lines.push(`${u} ${v} ${w.toFixed(4)}`);
+  return lines.join("\n") + "\n";
+}
+
+/* =========================================================================
+   4. VISUALIZERS (2D WAVE TANK + J_ij HEATMAP + DETECTOR PROFILE)
+   ========================================================================= */
+function drawWaveTank(canvas, compiled, spins) {
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  // Render field on a fast 132 x 62 grid, then scale cleanly onto canvas
+  const gw = 132, gh = 62;
+  const off = document.createElement("canvas");
+  off.width = gw; off.height = gh;
+  const octx = off.getContext("2d");
+  const img = octx.createImageData(gw, gh);
+  const data = img.data;
+
+  const { N, zScreen, xEmit } = compiled;
+  const kWave = 2.0 * Math.PI;
+  const vals = new Float32Array(gw * gh);
+  let maxI = 1e-6;
+
+  for (let gx = 0; gx < gw; gx++) {
+    const z = 1.2 + (gx / (gw - 1)) * (zScreen - 1.2);
+    for (let gy = 0; gy < gh; gy++) {
+      const y = -X_HALF + (gy / (gh - 1)) * (2.0 * X_HALF);
+      let re = 0.0, im = 0.0;
+      for (let i = 0; i < N; i++) {
+        const dy = y - xEmit[i];
+        const r = Math.sqrt(dy * dy + z * z);
+        const amp = spins[i] / Math.sqrt(r);
+        const ph = kWave * r;
+        re += amp * Math.cos(ph);
+        im += amp * Math.sin(ph);
+      }
+      const I = re * re + im * im;
+      vals[gy * gw + gx] = I;
+      if (gx > gw * 0.15 && I > maxI) maxI = I;
+    }
+  }
+
+  for (let k = 0; k < gw * gh; k++) {
+    const norm = Math.min(1.0, Math.sqrt(vals[k] / maxI)); // gamma-compressed intensity for crisp dark nulls
+    // Midnight navy -> cyan -> warm amber -> white hotspot colormap
+    let r, g, b;
+    if (norm < 0.35) {
+      const t = norm / 0.35;
+      r = Math.round(8 + t * 10); g = Math.round(14 + t * 48); b = Math.round(28 + t * 72);
+    } else if (norm < 0.72) {
+      const t = (norm - 0.35) / 0.37;
+      r = Math.round(18 + t * 227); g = Math.round(62 + t * 96); b = Math.round(100 - t * 88);
+    } else {
+      const t = (norm - 0.72) / 0.28;
+      r = Math.round(245 + t * 10); g = Math.round(158 + t * 92); b = Math.round(12 + t * 220);
+    }
+    const p = k * 4;
+    data[p] = r; data[p + 1] = g; data[p + 2] = b; data[p + 3] = 255;
+  }
+  octx.putImageData(img, 0, 0);
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(off, 0, 0, W, H);
+
+  // Draw emitters on left edge
+  for (let i = 0; i < N; i++) {
+    const py = ((xEmit[i] + X_HALF) / (2 * X_HALF)) * (H - 16) + 8;
+    ctx.fillStyle = spins[i] >= 0 ? "#f59e0b" : "#22d3ee";
+    ctx.fillRect(2, py - 2, 7, 4);
+  }
+  // Draw detector markers on right edge
+  for (let b = 0; b < N_RAIL_BINS; b++) {
+    if (state.rail[b] === 0) continue;
+    const py = (b / (N_RAIL_BINS - 1)) * (H - 16) + 8;
+    ctx.fillStyle = state.rail[b] === 1 ? "#f59e0b" : "#22d3ee";
+    ctx.strokeStyle = "#080c14";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(W - 10, py, 5, 0, 2 * Math.PI);
+    ctx.fill(); ctx.stroke();
+  }
+}
+
+function drawCouplingMatrix(canvas, compiled) {
+  const ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const { N, J, maxAbsJ } = compiled;
+  const pad = 24, size = Math.min(W, H) - 2 * pad;
+  const ox = (W - size) / 2, oy = (H - size) / 2;
+  const cell = size / N;
+  const denom = Math.max(maxAbsJ, 1e-8);
+
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const v = J[i * N + j] / denom;
+      if (Math.abs(v) < 1e-4) ctx.fillStyle = "#0d1322";
+      else if (v > 0) ctx.fillStyle = `rgba(245, 158, 11, ${0.15 + 0.85 * Math.min(1, v)})`;
+      else ctx.fillStyle = `rgba(34, 211, 238, ${0.15 + 0.85 * Math.min(1, -v)})`;
+      ctx.fillRect(ox + j * cell, oy + i * cell, Math.ceil(cell), Math.ceil(cell));
+    }
+  }
+  ctx.strokeStyle = "#334155"; ctx.strokeRect(ox, oy, size, size);
+  ctx.fillStyle = "#94a3b8"; ctx.font = "11px monospace"; ctx.textAlign = "center";
+  ctx.fillText(`J_ij (${N}×${N}) · +J Amber / -J Cyan`, W / 2, H - 6);
+}
+
+function drawDetectorProfile(canvas, compiled, spins) {
+  const ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const padL = 46, padR = 18, padT = 18, padB = 30, plotW = W - padL - padR, plotH = H - padT - padB;
+  const nSamples = 180;
+  const { N, zScreen, xEmit } = compiled;
+  const kWave = 2.0 * Math.PI;
+  const profAct = new Float64Array(nSamples), profUnif = new Float64Array(nSamples);
+  let maxI = 1e-6;
+
+  for (let s = 0; s < nSamples; s++) {
+    const xo = -X_HALF + (s / (nSamples - 1)) * (2.0 * X_HALF);
+    let ra = 0, ia = 0, ru = 0, iu = 0;
+    for (let i = 0; i < N; i++) {
+      const dx = xo - xEmit[i], r = Math.sqrt(dx * dx + zScreen * zScreen), amp = 1.0 / Math.sqrt(r);
+      const c = amp * Math.cos(kWave * r), sn = amp * Math.sin(kWave * r);
+      ra += spins[i] * c; ia += spins[i] * sn;
+      ru += c; iu += sn;
+    }
+    profAct[s] = ra * ra + ia * ia;
+    profUnif[s] = ru * ru + iu * iu;
+    if (profAct[s] > maxI) maxI = profAct[s];
+    if (profUnif[s] > maxI) maxI = profUnif[s];
+  }
+
+  // Highlight painted Bright (+) and Dark (-) target zones
+  for (let b = 0; b < N_RAIL_BINS; b++) {
+    if (state.rail[b] === 0) continue;
+    const xCenter = padL + (b / (N_RAIL_BINS - 1)) * plotW;
+    const bw = plotW / N_RAIL_BINS;
+    ctx.fillStyle = state.rail[b] === 1 ? "rgba(245, 158, 11, 0.16)" : "rgba(34, 211, 238, 0.16)";
+    ctx.fillRect(xCenter - bw / 2, padT, bw, plotH);
+  }
+
+  // Grid lines
+  ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
+  for (let g = 0; g <= 4; g++) {
+    const y = padT + (g / 4) * plotH;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+  }
+
+  // Unoptimized baseline (dashed grey)
+  ctx.strokeStyle = "#64748b"; ctx.lineWidth = 1.4; ctx.setLineDash([5, 4]); ctx.beginPath();
+  for (let s = 0; s < nSamples; s++) {
+    const x = padL + (s / (nSamples - 1)) * plotW;
+    const y = padT + plotH * (1 - profUnif[s] / maxI);
+    if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke(); ctx.setLineDash([]);
+
+  // Active annealed profile (solid amber)
+  ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2.2; ctx.beginPath();
+  for (let s = 0; s < nSamples; s++) {
+    const x = padL + (s / (nSamples - 1)) * plotW;
+    const y = padT + plotH * (1 - profAct[s] / maxI);
+    if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = "#94a3b8"; ctx.font = "11px monospace"; ctx.textAlign = "right";
+  ctx.fillText(maxI.toFixed(1), padL - 6, padT + 4);
+  ctx.fillText("0.0", padL - 6, padT + plotH + 4);
+  ctx.textAlign = "center";
+  ctx.fillText("Detector Wall Position x (wavelengths, -8λ to +8λ)", padL + plotW / 2, H - 8);
+}
+
+/* =========================================================================
+   5. BUILT-IN ALGEBRAIC AUDIT & PRESETS
+   ========================================================================= */
+function runDaphnisAudit(compiled) {
+  const rows = [];
+  // Audit 1: Exact Wave Intensity <-> Ising Quadratic Identity across 16 random binary masks
+  const rng = mulberry32(2026);
+  let maxErr = 0.0;
+  const cand = new Int8Array(compiled.N);
+  for (let t = 0; t < 16; t++) {
+    for (let i = 0; i < compiled.N; i++) cand[i] = rng() >= 0.5 ? 1 : -1;
+    const wScore = evaluateWaveMask(compiled, cand).score;
+    const iScore = evaluateIsingObjective(compiled, cand);
+    maxErr = Math.max(maxErr, Math.abs(wScore - iScore));
+  }
+  rows.push({
+    name: "1. Wave Intensity ↔ Ising Hamiltonian Identity",
+    target: "Max |F_wave(s) − H_Ising(s)| < 1e-10",
+    measured: `Max Δ = ${maxErr.toExponential(2)}`,
+    pass: maxErr < 1e-10
+  });
+
+  // Audit 2: Symmetry & zero-diagonal check on J_ij
+  let maxAsym = 0.0, maxDiag = 0.0;
+  for (let i = 0; i < compiled.N; i++) {
+    maxDiag = Math.max(maxDiag, Math.abs(compiled.J[i * compiled.N + i]));
+    for (let j = i + 1; j < compiled.N; j++) {
+      maxAsym = Math.max(maxAsym, Math.abs(compiled.J[i * compiled.N + j] - compiled.J[j * compiled.N + i]));
+    }
+  }
+  rows.push({
+    name: "2. Coupling Symmetry (J_ij = J_ji, J_ii = 0)",
+    target: "Asymmetry = 0, Diagonal = 0",
+    measured: `Asym=${maxAsym.toExponential(1)}, Diag=${maxDiag.toExponential(1)}`,
+    pass: maxAsym < 1e-12 && maxDiag < 1e-12
+  });
+
+  // Audit 3: Sign-bridge parity with Saturn Max-Cut (W = -J => Cut = Const + 0.5 * s^T J s)
+  const sA = new Int8Array(compiled.N).fill(1);
+  const sB = solveWaveBSB(compiled, 16, 150, 7);
+  let cutA = 0.0, cutB = 0.0;
+  for (let i = 0; i < compiled.N; i++) {
+    for (let j = i + 1; j < compiled.N; j++) {
+      const wMaxCut = -compiled.J[i * compiled.N + j];
+      if (sA[i] !== sA[j]) cutA += wMaxCut;
+      if (sB[i] !== sB[j]) cutB += wMaxCut;
+    }
+  }
+  const dWave = evaluateWaveMask(compiled, sB).score - evaluateWaveMask(compiled, sA).score;
+  const dCut = 4.0 * (cutB - cutA); // F(s) = const + 2*sum_{i<j} J_ij s_i s_j; Cut(s) = const + 0.5*sum_{i<j} J_ij s_i s_j => dF = 4*dCut!
+  const signErr = Math.abs(dWave - dCut);
+  rows.push({
+    name: "3. Saturn Max-Cut Sign Bridge (W_ij = −J_ij)",
+    target: "Exact |ΔF_wave − 4·ΔCut_Saturn| < 1e-9",
+    measured: `Δerr = ${signErr.toExponential(2)}`,
+    pass: signErr < 1e-9
+  });
+  return rows;
+}
+
+function applyPreset(name) {
+  state.rail.fill(0);
+  if (name === "keeler") {
+    // Bright twin walls at bins 9, 23 (~ +/-3.5 lambda) and wide central dark quiet trench bins 14..18
+    [9, 23].forEach(b => state.rail[b] = 1);
+    [14, 15, 16, 17, 18].forEach(b => state.rail[b] = -1);
+  } else if (name === "offaxis") {
+    [24, 25].forEach(b => state.rail[b] = 1);
+    [7, 8, 9, 10, 11].forEach(b => state.rail[b] = -1);
+  } else if (name === "triple") {
+    [6, 16, 26].forEach(b => state.rail[b] = 1);
+    [10, 11, 12, 20, 21, 22].forEach(b => state.rail[b] = -1);
+  } else {
+    [16].forEach(b => state.rail[b] = 1);
+    [9, 10, 11, 21, 22, 23].forEach(b => state.rail[b] = -1);
+  }
+  renderRailUI();
+  recompileAndSolve();
+}
+
+/* =========================================================================
+   6. UI RENDERING & EVENTS
+   ========================================================================= */
+function renderRailUI() {
+  const host = document.getElementById("railCells");
+  if (!host.children.length) {
+    for (let b = 0; b < N_RAIL_BINS; b++) {
+      const div = document.createElement("div");
+      div.className = "rail-cell";
+      div.dataset.bin = b;
+      div.title = `x = ${railBinX(b).toFixed(1)}λ`;
+      div.addEventListener("mousedown", () => { state.isPainting = true; paintBin(b); });
+      div.addEventListener("mouseenter", () => { if (state.isPainting) paintBin(b); });
+      host.appendChild(div);
+    }
+    window.addEventListener("mouseup", () => {
+      if (state.isPainting) { state.isPainting = false; recompileAndSolve(); }
+    });
+  }
+  for (let b = 0; b < N_RAIL_BINS; b++) {
+    const el = host.children[b];
+    el.className = "rail-cell" + (state.rail[b] === 1 ? " bright" : (state.rail[b] === -1 ? " dark" : ""));
+  }
+}
+
+function paintBin(b) {
+  state.rail[b] = state.brush === "bright" ? 1 : (state.brush === "dark" ? -1 : 0);
+  renderRailUI();
+}
+
+function renderPolarityStrip() {
+  const host = document.getElementById("polarityStrip");
+  host.innerHTML = "";
+  for (let i = 0; i < state.N; i++) {
+    const chip = document.createElement("div");
+    const isPos = state.spins[i] >= 0;
+    chip.className = "pol-chip " + (isPos ? "pos" : "neg");
+    chip.textContent = isPos ? "+" : "−";
+    chip.title = `Emitter ${i + 1}: ${isPos ? "+1 (0° push)" : "-1 (180° pull)"} — click to flip`;
+    chip.addEventListener("click", () => {
+      state.spins[i] = -state.spins[i];
+      updateVisualsOnly();
+    });
+    host.appendChild(chip);
+  }
+}
+
+function updateVisualsOnly() {
+  const comp = state.compiled;
+  const unifSpins = new Int8Array(comp.N).fill(1);
+  const uStat = evaluateWaveMask(comp, unifSpins);
+  const aStat = evaluateWaveMask(comp, state.spins);
+  state.unifStats = uStat;
+  state.activeStats = aStat;
+
+  document.getElementById("valObj").textContent = aStat.score.toFixed(2);
+  document.getElementById("subObjBase").textContent = `Open Array (+1): ${uStat.score.toFixed(2)}`;
+  document.getElementById("valBright").textContent = aStat.brightPower.toFixed(2);
+  const bRatio = uStat.brightPower > 1e-6 ? (aStat.brightPower / uStat.brightPower).toFixed(2) + "×" : "—";
+  document.getElementById("subBrightGain").textContent = `Open: ${uStat.brightPower.toFixed(2)} (${bRatio})`;
+  document.getElementById("valDark").textContent = aStat.darkPower.toFixed(2);
+  const supp = uStat.darkPower > 1e-6 ? ((1.0 - aStat.darkPower / uStat.darkPower) * 100).toFixed(1) + "% quieter" : "n/a";
+  document.getElementById("subDarkDrop").textContent = `Open: ${uStat.darkPower.toFixed(2)} (${supp})`;
+  const totPairs = comp.nPos + comp.nNeg;
+  const frustPct = totPairs > 0 ? (Math.min(comp.nPos, comp.nNeg) / totPairs * 200).toFixed(0) + "% mixed" : "0%";
+  document.getElementById("valFrust").textContent = frustPct;
+  document.getElementById("subFrustSplit").textContent = `+J: ${comp.nPos} · −J: ${comp.nNeg}`;
+  document.getElementById("frustMeta").textContent =
+    `Compiled ${comp.N}×${comp.N} signed spin-glass · Bright pts: ${comp.brightPts.length} · Dark pts: ${comp.darkPts.length} · +J=${comp.nPos}, −J=${comp.nNeg}`;
+
+  renderPolarityStrip();
+  drawWaveTank(document.getElementById("cvTank"), comp, state.spins);
+  drawCouplingMatrix(document.getElementById("cvMatrix"), comp);
+  drawDetectorProfile(document.getElementById("cvProfile"), comp, state.spins);
+}
+
+function recompileAndSolve() {
+  state.compiled = compileWaveIsing(state.N, state.zScreen, state.mu, state.rail);
+  const solver = document.getElementById("selSolver").value;
+  const seed = (Date.now() & 0xffff) >>> 0;
+  if (solver === "bsb") state.spins = solveWaveBSB(state.compiled, 64, 400, seed);
+  else if (solver === "softflood") state.spins = solveWaveSoftFlood(state.compiled, 64, 400, seed);
+  else if (solver === "random") state.spins = solveWaveRandom(state.compiled, 64, seed);
+  else state.spins = new Int8Array(state.N).fill(1);
+
+  updateVisualsOnly();
+
+  const auditRows = runDaphnisAudit(state.compiled);
+  const allPass = auditRows.every(r => r.pass);
+  document.getElementById("pillCheck").className = "pill " + (allPass ? "ok" : "");
+  document.getElementById("txtCheck").textContent = allPass ? "Math Audit: 3/3 Passed" : "Math Audit: Check";
+  document.getElementById("tblAudit").innerHTML = auditRows.map(r =>
+    `<tr><td>${r.name}</td><td class="mono">${r.target}</td><td class="mono">${r.measured}</td><td><span class="${r.pass ? "tag-pass" : "tag-fail"}">${r.pass ? "PASS" : "FAIL"}</span></td></tr>`
+  ).join("");
+}
+
+const PYTHON_CODE = `"""
+Daphnis — Pure-NumPy Classical Wave-to-Ising Compiler (Zero Quantum Wavefunctions)
+Compiles N coherent 0/180-deg emitters into a signed +/-J Ising spin-glass and exports W = -J for Saturn.
+"""
+import numpy as np
+
+
+def compile_wave_ising(N=32, z_screen=20.0, bright_x=(-3.5, 3.5), dark_x=(-1.0, -0.5, 0.0, 0.5, 1.0), mu=2.5):
+    k = 2.0 * np.pi  # wavelength = 1.0
+    x_emit = np.linspace(-8.0, 8.0, N)
+
+    def cos_sin_basis(pts):
+        pts = np.asarray(pts, dtype=np.float64)
+        dx = pts[:, None] - x_emit[None, :]
+        r = np.sqrt(dx**2 + z_screen**2)
+        amp = 1.0 / np.sqrt(r)
+        return amp * np.cos(k * r), amp * np.sin(k * r)
+
+    Cb, Sb = cos_sin_basis(bright_x)
+    Cd, Sd = cos_sin_basis(dark_x)
+
+    # Exact real-cosine path-length overlap: cos(k*(r_i - r_j)) = cos(kr_i)cos(kr_j) + sin(kr_i)sin(kr_j)
+    J = (Cb.T @ Cb + Sb.T @ Sb) - mu * (Cd.T @ Cd + Sd.T @ Sd)
+    np.fill_diagonal(J, 0.0)
+    return J, (Cb, Sb), (Cd, Sd)
+
+
+def eval_mask(spins, bright_basis, dark_basis, mu=2.5):
+    Cb, Sb = bright_basis
+    Cd, Sd = dark_basis
+    ib = float(np.sum((Cb @ spins)**2 + (Sb @ spins)**2))
+    id_ = float(np.sum((Cd @ spins)**2 + (Sd @ spins)**2))
+    return ib - mu * id_, ib, id_
+
+
+if __name__ == "__main__":
+    J, bb, db = compile_wave_ising()
+    print(f"Compiled {J.shape[0]}x{J.shape[0]} spin-glass: {(J > 0).sum()} +J, {(J < 0).sum()} -J couplings")
+    print("Open array (+1):", eval_mask(np.ones(J.shape[0]), bb, db))
+    # Export to Saturn Gset .txt format using W_ij = -J_ij:
+    W = -J
+    print("Ready to pass W = -J directly into Saturn (saturn_minimal.py or index.html)!")
+`;
+
+// Wire UI
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(btn.dataset.tab).classList.add("active");
+  });
+});
+
+function setBrush(b) {
+  state.brush = b;
+  document.getElementById("btnBrushBright").className = "paint-btn" + (b === "bright" ? " active-bright" : "");
+  document.getElementById("btnBrushDark").className = "paint-btn" + (b === "dark" ? " active-dark" : "");
+  document.getElementById("btnBrushErase").className = "paint-btn" + (b === "erase" ? " active-erase" : "");
+}
+document.getElementById("btnBrushBright").addEventListener("click", () => setBrush("bright"));
+document.getElementById("btnBrushDark").addEventListener("click", () => setBrush("dark"));
+document.getElementById("btnBrushErase").addEventListener("click", () => setBrush("erase"));
+
+document.getElementById("selPreset").addEventListener("change", e => applyPreset(e.target.value));
+document.getElementById("rngN").addEventListener("input", e => { state.N = parseInt(e.target.value, 10); document.getElementById("lblN").textContent = state.N; recompileAndSolve(); });
+document.getElementById("rngZ").addEventListener("input", e => { state.zScreen = parseFloat(e.target.value); document.getElementById("lblZ").textContent = state.zScreen; recompileAndSolve(); });
+document.getElementById("rngMu").addEventListener("input", e => { state.mu = parseFloat(e.target.value); document.getElementById("lblMu").textContent = state.mu; recompileAndSolve(); });
+document.getElementById("btnAnneal").addEventListener("click", recompileAndSolve);
+
+document.getElementById("btnDlGset").addEventListener("click", () => {
+  const txt = exportWaveAsSaturnGset(state.compiled);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain" }));
+  a.download = `daphnis_wave_${state.N}n.txt`;
+  a.click();
+});
+
+document.getElementById("btnSendSaturn").addEventListener("click", () => {
+  const txt = exportWaveAsSaturnGset(state.compiled);
+  try {
+    localStorage.setItem("saturn_handoff_gset", txt);
+    localStorage.setItem("saturn_handoff_name", `Daphnis Wave Array (N=${state.N}, z=${state.zScreen}λ)`);
+    window.open("index.html?from=daphnis", "_blank", "noopener");
+  } catch (err) {
+    alert("Could not use browser storage handoff — click 'Download .txt' and drag the file onto Saturn instead.");
+  }
+});
+
+document.getElementById("btnApplySpins").addEventListener("click", () => {
+  const raw = document.getElementById("txtPasteSpins").value.trim();
+  if (!raw) return;
+  try {
+    let arr = null;
+    if (raw.startsWith("{")) {
+      const obj = JSON.parse(raw);
+      arr = obj.best_spins_pm1 || obj.best_spins || null;
+    } else {
+      arr = raw.replace(/[\[\]]/g, "").split(/[\s,]+/).filter(Boolean).map(Number);
+    }
+    if (!arr || arr.length < state.N) throw new Error(`Expected ${state.N} spin values (+1/-1), got ${arr ? arr.length : 0}.`);
+    const next = new Int8Array(state.N);
+    for (let i = 0; i < state.N; i++) next[i] = arr[i] >= 0 ? 1 : -1;
+    state.spins = next;
+    updateVisualsOnly();
+  } catch (err) {
+    alert("Spin import error: " + err.message);
+  }
+});
+
+document.getElementById("btnCopyPy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(PYTHON_CODE);
+    document.getElementById("btnCopyPy").textContent = "Copied!";
+    setTimeout(() => { document.getElementById("btnCopyPy").textContent = "Copy Python Code"; }, 1800);
+  } catch (_) { alert("Select code below to copy."); }
+});
+
+// Boot Daphnis
+document.getElementById("prePy").textContent = PYTHON_CODE;
+applyPreset("keeler");
+</script>
+</body>
+</html>
