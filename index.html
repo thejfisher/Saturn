@@ -196,6 +196,15 @@
   }
   .citation-box.visible { display: block; }
   .citation-box strong { color: #6ee7b7; }
+
+  .doorway-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    margin: 10px 24px 0; padding: 8px 14px; border-radius: 9px;
+    background: rgba(34, 211, 238, 0.08); border: 1px solid rgba(34, 211, 238, 0.28);
+    font-size: 0.8rem; color: #cbd5e1;
+  }
+  .doorway-bar a { color: var(--cyan); font-weight: 600; text-decoration: none; }
+  .doorway-bar a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -229,6 +238,14 @@
     </div>
   </div>
 </header>
+
+<div id="doorwayBar" class="doorway-bar">
+  <span>
+    <strong>What sort of science is this?</strong> Combinatorial Optimization &amp; Dynamical Systems &mdash; finding the best <code>+1 / &minus;1</code> switch settings out of billions of conflicting tradeoffs.
+    New to annealing? Start in the <a href="daphnis.html">Daphnis Wave Lab &rarr;</a> to see a classical wave problem <em>(analogy: canceling speaker feedback at one frequency)</em> solved live by Saturn.
+  </span>
+  <button class="mini-btn" onclick="document.getElementById('doorwayBar').style.display='none'">Hide</button>
+</div>
 
 <div id="walkthroughBar" class="walkthrough-bar">
   <div style="flex:1; min-width:260px;">

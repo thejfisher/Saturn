@@ -172,6 +172,23 @@
   td.mono { font-family: var(--mono); font-size: 0.75rem; }
   .tag-pass { color: #6ee7b7; background: rgba(16, 185, 129, 0.16); padding: 2px 8px; border-radius: 99px; font-family: var(--mono); font-size: 0.71rem; }
   .tag-fail { color: #fca5a5; background: rgba(239, 68, 68, 0.2); padding: 2px 8px; border-radius: 99px; font-family: var(--mono); font-size: 0.71rem; }
+
+  .intro-strip {
+    margin: 12px 24px 0; padding: 11px 16px; border-radius: 10px;
+    background: linear-gradient(90deg, rgba(34, 211, 238, 0.09), rgba(245, 158, 11, 0.09));
+    border: 1px solid rgba(34, 211, 238, 0.32);
+  }
+  .intro-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 8px; font-size: 0.78rem; color: #a5f3fc; font-family: var(--mono);
+  }
+  .intro-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 900px) { .intro-pills { grid-template-columns: 1fr; } }
+  .intro-pill {
+    background: rgba(10, 14, 23, 0.55); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 11px; font-size: 0.79rem; color: var(--muted);
+  }
+  .intro-pill strong { color: var(--text); }
 </style>
 </head>
 <body>
@@ -197,6 +214,24 @@
     </div>
   </div>
 </header>
+
+<div id="introStrip" class="intro-strip">
+  <div class="intro-head">
+    <span><strong>WHAT SORT OF SCIENCE IS THIS?</strong> &nbsp;Classical Wave Physics &amp; Inverse Design + Combinatorial Optimization (Zero Quantum Mechanics)</span>
+    <button class="mini-btn" onclick="document.getElementById('introStrip').style.display='none'">Hide</button>
+  </div>
+  <div class="intro-pills">
+    <div class="intro-pill">
+      <strong>1. Set the Wave Goal (Daphnis):</strong> Mark where classical ripples should reinforce (<strong>Bright +</strong>) or cancel (<strong>Dark Null &minus;</strong>) &mdash; <em>analogy: loud audience spots vs. a quiet stage-mic zone at one ringing frequency.</em>
+    </div>
+    <div class="intro-pill">
+      <strong>2. Solve the Switch Tradeoffs (Saturn):</strong> Daphnis compiles every emitter pair's interference into a scorecard (<code>J<sub>ij</sub></code>), and Saturn searches <code>4.3B</code> binary phase switches (<code>0&deg; / 180&deg;</code>) in milliseconds.
+    </div>
+    <div class="intro-pill">
+      <strong>3. Verify in the Tank (Daphnis):</strong> Click <strong>Apply Spins in Daphnis</strong> to flip all emitters to Saturn's <code>&plusmn;1</code> answer and watch the quiet trench carve itself out live.
+    </div>
+  </div>
+</div>
 
 <nav class="tabs" role="tablist">
   <button class="tab-btn active" data-tab="tabBench">1. Wave Tank &amp; Compiler</button>
